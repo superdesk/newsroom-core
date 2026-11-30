@@ -49,7 +49,10 @@ async def get_all(resource: str) -> list[Any]:
 
 async def add_company_products(app, company_id, products, clear_current_products: bool = True):
     company = await find_one_by_id("companies", company_id)
+    if not company:
+        raise ValueError(f"Company {company_id} not found")
 
+    company_products: list[dict]
     if clear_current_products:
         await delete_entries_for("products")
         company_products = []

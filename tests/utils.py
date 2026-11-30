@@ -16,7 +16,7 @@ async def post_json(client: QuartClient, url, data):
     assert resp.status_code in [200, 201], "error %d on post to %s:\n%s" % (
         resp.status_code,
         url,
-        await resp.get_data(),
+        await resp.get_data(as_text=True),
     )
     return resp
 
@@ -26,7 +26,7 @@ async def patch_json(client: QuartClient, url, data):
     resp = await client.patch(url, json=data, headers=headers)
     assert resp.status_code in (200, 201), "error {}: {} on patch to {}".format(
         resp.status_code,
-        await resp.get_data(),
+        await resp.get_data(as_text=True),
         url,
     )
     return await resp.json
@@ -57,7 +57,7 @@ async def get_json(client: QuartClient, url, expected_code=200):
     assert resp.status_code == expected_code, "error %d on get to %s:\n%s" % (
         resp.status_code,
         url,
-        await resp.get_data(),
+        await resp.get_data(as_text=True),
     )
     return json.loads(await resp.get_data())
 

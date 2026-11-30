@@ -279,7 +279,7 @@ async def test_send_immediate_alerts(client, app):
 
 
 def assert_recipients(outbox, recipients: List[str]):
-    outbox_recipients = []
+    outbox_recipients: list[str] = []
     for o in outbox:
         outbox_recipients.extend(r.strip() for r in o.recipients.split(","))
     assert len(outbox_recipients) == len(recipients)

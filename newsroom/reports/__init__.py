@@ -1,3 +1,5 @@
+from typing import Callable, Awaitable
+
 from .reports import (
     get_company_saved_searches,
     get_subscriber_activity_report,
@@ -15,7 +17,7 @@ import superdesk
 from superdesk.core.module import Module
 from newsroom.wire.search import WireSearchService, WireSearchResource
 
-admin_reports = {
+admin_reports: dict[str, Callable[[], Awaitable[dict]]] = {
     "company-saved-searches": get_company_saved_searches,
     "user-saved-searches": get_user_saved_searches,
     "company-products": get_company_products,
@@ -29,7 +31,9 @@ admin_reports = {
     "company-and-user-saved-searches": get_company_and_user_saved_searches,
 }
 
-company_admin_reports = {"company-and-user-saved-searches": get_company_and_user_saved_searches}
+company_admin_reports: dict[str, Callable[[], Awaitable[dict]]] = {
+    "company-and-user-saved-searches": get_company_and_user_saved_searches,
+}
 
 
 def init_app(app):
