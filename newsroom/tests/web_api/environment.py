@@ -65,7 +65,7 @@ def before_all(context):
                 },
             ],
         },
-        test_name="behave"
+        test_name="behave",
     )
     setup_before_all(
         context,

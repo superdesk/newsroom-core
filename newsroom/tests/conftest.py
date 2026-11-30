@@ -19,10 +19,12 @@ root = (Path(__file__).parent / "..").resolve()
 
 
 async def _create_app(config: dict | None = None) -> NewsroomWebApp:
-    config = get_test_config({
-        **(config or {}),
-        "CACHE_TYPE": "redis",  # required for some auth & cache tests
-    })
+    config = get_test_config(
+        {
+            **(config or {}),
+            "CACHE_TYPE": "redis",  # required for some auth & cache tests
+        }
+    )
     app_instance = await setup(config=config, app_factory=get_app)
 
     async with app_instance.app_context():

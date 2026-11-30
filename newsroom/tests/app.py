@@ -30,12 +30,10 @@ def get_test_config(
         "SECRET_KEY": "foo",
         "CELERY_TASK_ALWAYS_EAGER": True,
         "MAIL_USE_CELERY": False,
-
         "ELASTICSEARCH_FORCE_REFRESH": True,
         "CACHE_TYPE": "null",
         "MONGO_CONNECT": False,
         "MONGO_MAX_POOL_SIZE": 1,
-
         **(config or {}),
     }
 

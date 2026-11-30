@@ -12,9 +12,7 @@ class TestClient:
 
 def before_all(context):
     config = get_test_config(
-        {"BEHAVE": True, "MGMT_API_ENABLED": True},
-        config_path="newsroom.mgmt_api.default_settings",
-        test_name="behave"
+        {"BEHAVE": True, "MGMT_API_ENABLED": True}, config_path="newsroom.mgmt_api.default_settings", test_name="behave"
     )
     setup_before_all(context, config, app_factory=get_app, before_test=before_test)
 

@@ -44,7 +44,8 @@ async def test_item_notification_template(client, app, mocker):
         assert len(outbox) == 1
         assert outbox[0].recipients == user["email"]
         assert outbox[0].subject == "New story for followed topic: Topic"
-        assert outbox[0].body == await render_template_string("""
+        assert outbox[0].body == await render_template_string(
+            """
 {% extends "new_item_notification.txt" %}
 {% block content %}Albion Park Greyhound VIC TAB DIVS 1-2 Monday
 
@@ -61,7 +62,8 @@ Link: {{ item_url }}
             app_name=app.config["SITE_NAME"],
             item_url=item_url,
         )
-    assert outbox[0].html == await render_template_string("""{% extends "new_item_notification.html" %}
+    assert outbox[0].html == await render_template_string(
+        """{% extends "new_item_notification.html" %}
 {% block content %}
 <h1>Albion Park Greyhound VIC TAB DIVS 1-2 Monday</h1>
 
@@ -77,9 +79,9 @@ Link: {{ item_url }}
 
 {% endblock %}
 """,
-            app_name=app.config["SITE_NAME"],
-            item_url=item_url,
-        )
+        app_name=app.config["SITE_NAME"],
+        item_url=item_url,
+    )
 
 
 EMAILS = ["default@test.com", "ca_french@test.com", "fi@test.com"]
@@ -226,7 +228,7 @@ async def test_send_user_email_skip_outcome(receive_email, is_enabled, ignore_pr
         email="foo@example.com",
         user_type=UserRole.PUBLIC,
         receive_email=receive_email,
-        is_enabled=is_enabled
+        is_enabled=is_enabled,
     )
     with mock.patch("newsroom.email._send_localized_email", new_callable=mock.AsyncMock) as send:
         assert await send_user_email(user, "test_template", ignore_preferences=ignore_preferences) is expected

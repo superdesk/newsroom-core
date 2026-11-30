@@ -146,7 +146,9 @@ async def send_user_email(
     language = user_dict.get("locale") or get_config(str, "DEFAULT_LANGUAGE")
     timezone = get_user_timezone(user_dict)
 
-    await _send_localized_email([user_dict["email"]], template, language, timezone, template_kwargs or {}, sender, attachments)
+    await _send_localized_email(
+        [user_dict["email"]], template, language, timezone, template_kwargs or {}, sender, attachments
+    )
     return True
 
 
@@ -418,9 +420,7 @@ async def _send_wire_killed_notification_email(user: UserResourceModel, item: di
     subject = gettext("Kill/Takedown notice")
     text_body = to_text(await formatter.format_item(item))
 
-    await EmailFactory().send(
-        EmailRequest(subject=subject, recipients=recipients, text_body=text_body)
-    )
+    await EmailFactory().send(EmailRequest(subject=subject, recipients=recipients, text_body=text_body))
 
 
 async def _send_agenda_killed_notification_email(user: UserResourceModel, item: dict[str, Any]) -> None:
@@ -429,9 +429,7 @@ async def _send_agenda_killed_notification_email(user: UserResourceModel, item: 
     subject = gettext("%(section)s cancelled notice", section=get_config(str, "AGENDA_SECTION"))
     text_body = to_text(await formatter.format_item(item, item_type="agenda"))
 
-    await EmailFactory().send(
-        EmailRequest(subject=subject, recipients=recipients, text_body=text_body)
-    )
+    await EmailFactory().send(EmailRequest(subject=subject, recipients=recipients, text_body=text_body))
 
 
 def to_text(output: Union[str, bytes]) -> str:

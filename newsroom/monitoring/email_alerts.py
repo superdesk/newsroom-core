@@ -86,13 +86,15 @@ async def send_email_alert(
                         filename="logo{}".format(os.path.splitext(image_filename)[1]),
                         description="Logo",
                         content_type="image/{}".format(os.path.splitext(image_filename)[1].replace(".", "")),
-                        cid="logo"
+                        cid="logo",
                     )
                 ]
 
     if monitoring_profile.email:
         to_list = [t.strip() for t in monitoring_profile.email.split(",")]
-        await send_template_email(to=to_list, template="monitoring_export", template_kwargs=data, cc=None, attachments=attachments)
+        await send_template_email(
+            to=to_list, template="monitoring_export", template_kwargs=data, cc=None, attachments=attachments
+        )
     for user in users:
         await send_user_email(user, template="monitoring_export", template_kwargs=data, attachments=attachments)
 
