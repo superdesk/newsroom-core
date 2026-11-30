@@ -9,8 +9,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - python-version: '3.10'
-            os: ubuntu-24.04
           - python-version: '3.12'
             os: ubuntu-26.04
 
@@ -56,8 +54,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - python-version: '3.10'
-            os: ubuntu-24.04
           - python-version: '3.12'
             os: ubuntu-26.04
 
