@@ -299,10 +299,10 @@ async def test_scheduled_notification_run_logging(app, mocker, caplog):
     mocker.patch("newsroom.notifications.commands.utcnow", return_value=now)
     send = app.mail.send
 
-    def send_with_failure(message):
+    async def send_with_failure(message):
         if message.recipients == [users[3].email]:
             raise RuntimeError("transport unavailable")
-        return send(message)
+        return await send(message)
 
     mocker.patch.object(app.mail, "send", side_effect=send_with_failure)
     command = SendScheduledNotificationEmails()
@@ -311,7 +311,7 @@ async def test_scheduled_notification_run_logging(app, mocker, caplog):
             await command.run()
 
     assert len(outbox) == 1
-    assert outbox[0].recipients == [users[0].email]
+    assert outbox[0].recipients == users[0].email
     assert "Demo cheese article" in outbox[0].body
     remaining = await service.search({})
     assert {queue.user for queue in await remaining.to_list()} == {users[2].id, users[3].id}
