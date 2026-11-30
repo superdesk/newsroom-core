@@ -185,7 +185,7 @@ async def _send_localized_email(
         await mail.send(
             EmailRequest(
                 subject=subject,
-                sender=mail.get_address(sender, get_sender_name(language)) if isinstance(sender, str) else sender,
+                sender=mail.get_address(sender, language=language),
                 recipients=to,
                 cc=cc,
                 text_body=text_body,
@@ -193,13 +193,6 @@ async def _send_localized_email(
                 attachments=attachments,
             )
         )
-
-
-def get_sender_name(language: str) -> Optional[str]:
-    try:
-        return get_config(dict[str, str], "EMAIL_SENDER_NAME_LANGUAGE_MAP", {})[language]
-    except (KeyError, TypeError):
-        return None
 
 
 async def send_validate_account_email(user: User, token: str) -> None:
