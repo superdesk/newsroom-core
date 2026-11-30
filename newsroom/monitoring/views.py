@@ -1,5 +1,3 @@
-import base64
-
 import json
 from pydantic import field_validator
 from quart_babel import gettext
@@ -348,7 +346,6 @@ async def share(request: Request) -> Response:
         formatter = get_formatter("monitoring_pdf")
         monitoring_profile.format_type = "monitoring_pdf"
         monitoring_file = await get_monitoring_file(monitoring_profile, items)
-        attachment = base64.b64encode(monitoring_file.read())
 
         await send_user_email(
             user,
@@ -356,7 +353,7 @@ async def share(request: Request) -> Response:
             template_kwargs=template_kwargs,
             attachments=[
                 EmailAttachment(
-                    data=attachment,
+                    data=monitoring_file.getvalue(),
                     filename=formatter.format_filename(None),
                     content_type="application/{}".format(formatter.FILE_EXTENSION),
                     description="Monitoring Report",

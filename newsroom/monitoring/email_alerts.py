@@ -8,7 +8,6 @@
 # AUTHORS and LICENSE files distributed with this source code, or
 # at https://www.sourcefabric.org/superdesk/license
 
-import base64
 import os
 from datetime import datetime, timedelta
 import logging
@@ -81,10 +80,9 @@ async def send_email_alert(
         image_filename = general_settings["values"].get("monitoring_report_logo_path")
         if os.path.exists(image_filename):
             with open(image_filename, "rb") as img:
-                bts = base64.b64encode(img.read())
                 attachments = [
                     EmailAttachment(
-                        data=bts,
+                        data=img.read(),
                         filename="logo{}".format(os.path.splitext(image_filename)[1]),
                         description="Logo",
                         content_type="image/{}".format(os.path.splitext(image_filename)[1].replace(".", "")),
@@ -412,13 +410,11 @@ class MonitoringEmailAlerts:
                         if monitoring_data.format_type == "monitoring_email":
                             await send_email_alert(items, monitoring_data, users, general_settings)
                         else:
-
                             monitoring_file = await get_monitoring_file(monitoring_data, items)
-                            attachment = base64.b64encode(monitoring_file.read())
                             formatter = get_formatter(monitoring_data.format_type)
                             attachments = [
                                 EmailAttachment(
-                                    data=attachment,
+                                    data=monitoring_file.getvalue(),
                                     filename=formatter.format_filename(None),
                                     content_type="application/{}".format(formatter.FILE_EXTENSION),
                                     description="Monitoring Report for Celery monitoring alerts for profile: {}".format(
