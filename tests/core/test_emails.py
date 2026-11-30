@@ -1,4 +1,5 @@
 from copy import deepcopy
+import pytest
 
 from quart import render_template_string, json, url_for
 from jinja2 import TemplateNotFound
@@ -212,6 +213,24 @@ async def test_send_user_email(app):
 
         assert len(outbox) == 1
         assert "at 13:00 PM" in outbox[0].subject  # default timezone Europe/Prague
+
+
+@pytest.mark.parametrize(
+    "receive_email,is_enabled,ignore_preferences,expected",
+    [(False, True, False, False), (True, False, False, False), (False, True, True, True), (False, False, True, False)],
+)
+async def test_send_user_email_skip_outcome(receive_email, is_enabled, ignore_preferences, expected):
+    user = UserResourceModel(
+        first_name="foo",
+        last_name="bar",
+        email="foo@example.com",
+        user_type=UserRole.PUBLIC,
+        receive_email=receive_email,
+        is_enabled=is_enabled
+    )
+    with mock.patch("newsroom.email._send_localized_email", new_callable=mock.AsyncMock) as send:
+        assert await send_user_email(user, "test_template", ignore_preferences=ignore_preferences) is expected
+        assert send.await_count == int(expected)
 
 
 @markers.requires_async_celery
