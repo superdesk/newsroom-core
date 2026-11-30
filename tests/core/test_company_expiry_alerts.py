@@ -1,6 +1,5 @@
 import datetime
 
-from unittest import mock
 from bson import ObjectId
 from superdesk.utc import utcnow
 

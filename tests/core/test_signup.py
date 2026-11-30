@@ -1,4 +1,3 @@
-from unittest import mock
 import re
 
 from quart import url_for

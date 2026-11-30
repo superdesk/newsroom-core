@@ -2,7 +2,6 @@ import io
 import os
 import hmac
 import bson
-from unittest import mock
 from datetime import datetime, timedelta
 
 from bson import ObjectId

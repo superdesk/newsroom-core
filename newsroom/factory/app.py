@@ -6,7 +6,6 @@ This module implements WSGI application extending eve.Eve
 """
 
 import os
-import re
 import pathlib
 import importlib
 

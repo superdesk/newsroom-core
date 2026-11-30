@@ -17,7 +17,6 @@ from superdesk.utc import utcnow
 from quart import g
 from datetime import datetime, timedelta
 from urllib import parse
-from unittest import mock
 import zipfile
 
 

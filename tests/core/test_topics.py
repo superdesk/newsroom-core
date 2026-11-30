@@ -1,7 +1,6 @@
 from pytest import fixture
 
 from quart import json
-from unittest import mock
 from copy import deepcopy
 from bson import ObjectId
 
