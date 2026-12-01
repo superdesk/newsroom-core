@@ -3,6 +3,8 @@ import logging
 from bson import ObjectId
 from datetime import datetime, timedelta, timezone
 
+from superdesk.core.types import EmailRequest
+
 from newsroom.topics.topics_async import TopicService
 from newsroom.users import UsersService
 from superdesk.utc import utcnow, utc_to_local
@@ -299,10 +301,10 @@ async def test_scheduled_notification_run_logging(app, mocker, caplog):
     mocker.patch("newsroom.notifications.commands.utcnow", return_value=now)
     send = app.mail.send
 
-    async def send_with_failure(message):
+    async def send_with_failure(message: EmailRequest, raise_exceptions: bool = False):
         if message.recipients == [users[3].email]:
             raise RuntimeError("transport unavailable")
-        return await send(message)
+        return await send(message, raise_exceptions)
 
     mocker.patch.object(app.mail, "send", side_effect=send_with_failure)
     command = SendScheduledNotificationEmails()
