@@ -59,7 +59,7 @@ async def app(request, module_app):
     if reset_app:
         config: dict = {}
         if markers.enable_saml.name in active_markers:
-            config["INSTALLED_APPS"] = module_app.config.get("INSTALLED_APPS") or [] + ["newsroom.auth.saml"]
+            config["INSTALLED_APPS"] = (module_app.config.get("INSTALLED_APPS") or []) + ["newsroom.auth.saml"]
         if markers.enable_google_login.name in active_markers:
             config["FORCE_ENABLE_GOOGLE_OAUTH"] = True
         module_app = await _create_app(config)
