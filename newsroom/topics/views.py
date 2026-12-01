@@ -210,5 +210,6 @@ async def share(request: Request) -> Response:
             user_dict,
             template="share_topic",
             template_kwargs=template_kwargs,
+            raise_exceptions=True,
         )
     return Response({"success": True}, 201)

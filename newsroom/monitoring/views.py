@@ -359,6 +359,7 @@ async def share(request: Request) -> Response:
                     description="Monitoring Report",
                 )
             ],
+            raise_exceptions=True,
         )
 
     await update_action_list(data.get("items"), "shares")

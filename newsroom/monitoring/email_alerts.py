@@ -93,10 +93,17 @@ async def send_email_alert(
     if monitoring_profile.email:
         to_list = [t.strip() for t in monitoring_profile.email.split(",")]
         await send_template_email(
-            to=to_list, template="monitoring_export", template_kwargs=data, cc=None, attachments=attachments
+            to=to_list,
+            template="monitoring_export",
+            template_kwargs=data,
+            cc=None,
+            attachments=attachments,
+            raise_exceptions=True,
         )
     for user in users:
-        await send_user_email(user, template="monitoring_export", template_kwargs=data, attachments=attachments)
+        await send_user_email(
+            user, template="monitoring_export", template_kwargs=data, attachments=attachments, raise_exceptions=True
+        )
 
 
 class MonitoringEmailAlerts:
@@ -340,7 +347,6 @@ class MonitoringEmailAlerts:
         if general_settings and general_settings["values"].get("system_alerts_recipients"):
             error_recipients = general_settings["values"]["system_alerts_recipients"].split(",")
 
-        from newsroom.email import send_template_email
         from newsroom.users import UsersService
         from newsroom.companies import CompanyServiceAsync
 
@@ -432,6 +438,7 @@ class MonitoringEmailAlerts:
                                     template_kwargs=template_kwargs,
                                     cc=None,
                                     attachments=attachments,
+                                    raise_exceptions=True,
                                 )
                             for user in users:
                                 await send_user_email(
@@ -439,6 +446,7 @@ class MonitoringEmailAlerts:
                                     template="monitoring_email",
                                     template_kwargs=template_kwargs,
                                     attachments=attachments,
+                                    raise_exceptions=True,
                                 )
                         await HistoryService().create_history_record(
                             items,
@@ -464,6 +472,7 @@ class MonitoringEmailAlerts:
                                 to=error_recipients,
                                 template="monitoring_error",
                                 template_kwargs=template_kwargs,
+                                raise_exceptions=True,
                             )
                 elif monitoring_data.schedule.interval != "immediate" and monitoring_data.always_send:
                     for user in users:
@@ -471,6 +480,7 @@ class MonitoringEmailAlerts:
                             user,
                             template="monitoring_email_no_updates",
                             template_kwargs=template_kwargs,
+                            raise_exceptions=True,
                         )
 
                 # for immediate schedules we set the last_run_time to the versioncreated of the last item.

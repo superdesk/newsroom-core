@@ -132,6 +132,7 @@ async def send_user_email(
     ignore_preferences=False,  # ignore user email preferences
     sender: EmailAddress | None = None,
     attachments: list[EmailAttachment] | None = None,
+    raise_exceptions: bool = False,
 ) -> bool:
     """Return whether the email send call completed, or False if the user was skipped.
 
@@ -147,7 +148,14 @@ async def send_user_email(
     timezone = get_user_timezone(user_dict)
 
     await _send_localized_email(
-        [user_dict["email"]], template, language, timezone, template_kwargs or {}, sender, attachments
+        [user_dict["email"]],
+        template,
+        language,
+        timezone,
+        template_kwargs or {},
+        sender,
+        attachments,
+        raise_exceptions=raise_exceptions,
     )
     return True
 
@@ -159,11 +167,14 @@ async def send_template_email(
     cc: Optional[List[str]] = None,
     sender: EmailAddress | None = None,
     attachments: list[EmailAttachment] | None = None,
+    raise_exceptions: bool = False,
 ) -> None:
     """Send email to list of recipients using default locale."""
     language = get_config(str, "DEFAULT_LANGUAGE")
     timezone = get_config(str, "DEFAULT_TIMEZONE")
-    await _send_localized_email(to, template, language, timezone, template_kwargs or {}, sender, attachments, cc)
+    await _send_localized_email(
+        to, template, language, timezone, template_kwargs or {}, sender, attachments, cc, raise_exceptions
+    )
 
 
 async def _send_localized_email(
@@ -175,6 +186,7 @@ async def _send_localized_email(
     sender: EmailAddress | None = None,
     attachments: list[EmailAttachment] | None = None,
     cc: Optional[List[str]] = None,
+    raise_exceptions: bool = False,
 ) -> None:
     language = to_email_language(language)
     email_templates = get_resource_service("email_templates")
@@ -198,7 +210,8 @@ async def _send_localized_email(
                 text_body=text_body,
                 html_body=html_body,
                 attachments=attachments,
-            )
+            ),
+            raise_exceptions,
         )
 
 
@@ -224,6 +237,7 @@ async def send_validate_account_email(user: User, token: str) -> None:
             url=url,
         ),
         ignore_preferences=True,
+        raise_exceptions=True,
     )
 
 
@@ -249,6 +263,7 @@ async def send_new_account_email(user: User, token: str) -> None:
             url=url,
         ),
         ignore_preferences=True,
+        raise_exceptions=True,
     )
 
 
@@ -275,6 +290,7 @@ async def send_reset_password_email(user: User, token: str) -> None:
             url=url,
         ),
         ignore_preferences=True,
+        raise_exceptions=True,
     )
 
 
