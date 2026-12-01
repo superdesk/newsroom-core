@@ -54,7 +54,15 @@ async def module_app(request):
 @fixture(scope="function")
 async def app(request, module_app):
     active_markers = [mark.name for mark in request.node.own_markers]
-    reset_app = markers.enable_saml.name in active_markers or markers.enable_google_login.name in active_markers
+    reset_app = (
+        markers.enable_saml.name in active_markers
+        or markers.enable_google_login.name in active_markers
+        or getattr(_create_app, "_reset", False) is True
+    )
+    try:
+        delattr(_create_app, "_reset")
+    except AttributeError:
+        pass
 
     if reset_app:
         config: dict = {}
@@ -63,6 +71,7 @@ async def app(request, module_app):
         if markers.enable_google_login.name in active_markers:
             config["FORCE_ENABLE_GOOGLE_OAUTH"] = True
         module_app = await _create_app(config)
+        setattr(_create_app, "_reset", True)
     else:
         async with module_app.app_context():
             await clean_dbs(None, module_app.async_app, init_indexes=False)
@@ -76,9 +85,6 @@ async def app(request, module_app):
     async with module_app.app_context():
         cast(MockEmailFactory, module_app.mail).reset()
         yield module_app
-
-    if reset_app:
-        module_app = await _create_app()
 
 
 @fixture
