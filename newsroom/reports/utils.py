@@ -4,7 +4,7 @@ from newsroom.auth.utils import get_user_or_none_from_request
 from . import admin_reports, company_admin_reports
 
 
-def get_current_user_reports() -> dict[str, Callable[[], Awaitable[dict] | dict]]:
+def get_current_user_reports() -> dict[str, Callable[[], Awaitable[dict]]]:
     """Return reports according to the user type"""
 
     user = get_user_or_none_from_request(None)

@@ -547,6 +547,7 @@ async def share(args: None, params: ItemActionUrlParams, request: Request) -> Re
             user_dict,
             template=f"share_{item_type}",
             template_kwargs=template_kwargs,
+            raise_exceptions=True,
         )
     await update_action_list(data.get("items"), "shares", item_type=item_type)
     await HistoryService().create_history_record(

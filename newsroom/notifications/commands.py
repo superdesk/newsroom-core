@@ -228,7 +228,9 @@ class SendScheduledNotificationEmails:
             len(topic_entries["agenda"]),
             timezone,
         )
-        send_completed = await send_user_email(user, template=template, template_kwargs=template_kwargs)
+        send_completed = await send_user_email(
+            user, template=template, template_kwargs=template_kwargs, raise_exceptions=True
+        )
         if send_completed:
             self.stats["send_completed"] += 1
             logger.info("%s Email send call completed user=%s template=%s", self.log_msg, user.id, template)

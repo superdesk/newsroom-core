@@ -8,7 +8,6 @@
 # AUTHORS and LICENSE files distributed with this source code, or
 # at https://www.sourcefabric.org/superdesk/license
 
-import base64
 import os
 from datetime import datetime, timedelta
 import logging
@@ -18,6 +17,7 @@ from typing import Dict, Any, List
 
 from superdesk.core import get_app_config, get_current_app, get_current_async_app
 from superdesk.core.resources.cursor import ResourceCursorAsync
+from superdesk.core.types import EmailAttachment
 from superdesk.utc import utcnow, utc_to_local, local_to_utc
 from superdesk.celery_task_utils import get_lock_id
 from superdesk.lock import lock, unlock
@@ -25,7 +25,7 @@ from superdesk.lock import lock, unlock
 from newsroom.types import MonitoringProfileResourceModel, UserResourceModel
 from newsroom.formatters import get_formatter
 from newsroom.celery_app import celery
-from newsroom.email import send_user_email, send_template_email, EmailAttachment, EmailKwargs
+from newsroom.email import send_user_email, send_template_email
 from newsroom.settings import get_settings_collection, GENERAL_SETTINGS_LOOKUP
 from newsroom.utils import parse_date_str
 from newsroom.search.types import NewshubSearchRequest
@@ -75,25 +75,35 @@ async def send_email_alert(
     }
 
     # Attach logo to email if defined
-    kwargs: EmailKwargs = {}
+    attachments: list[EmailAttachment] | None = None
     if general_settings and general_settings["values"].get("monitoring_report_logo_path"):
         image_filename = general_settings["values"].get("monitoring_report_logo_path")
         if os.path.exists(image_filename):
             with open(image_filename, "rb") as img:
-                bts = base64.b64encode(img.read())
-                logo: EmailAttachment = {
-                    "file": bts,
-                    "file_name": "logo{}".format(os.path.splitext(image_filename)[1]),
-                    "file_desc": "Logo",
-                    "content_type": "image/{}".format(os.path.splitext(image_filename)[1].replace(".", "")),
-                    "headers": {"Content-ID": "logo"},
-                }
-                kwargs["attachments_info"] = [logo]
+                attachments = [
+                    EmailAttachment(
+                        data=img.read(),
+                        filename="logo{}".format(os.path.splitext(image_filename)[1]),
+                        description="Logo",
+                        content_type="image/{}".format(os.path.splitext(image_filename)[1].replace(".", "")),
+                        cid="logo",
+                    )
+                ]
+
     if monitoring_profile.email:
         to_list = [t.strip() for t in monitoring_profile.email.split(",")]
-        await send_template_email(to=to_list, template="monitoring_export", template_kwargs=data, cc=None, **kwargs)
+        await send_template_email(
+            to=to_list,
+            template="monitoring_export",
+            template_kwargs=data,
+            cc=None,
+            attachments=attachments,
+            raise_exceptions=True,
+        )
     for user in users:
-        await send_user_email(user, template="monitoring_export", template_kwargs=data, **kwargs)
+        await send_user_email(
+            user, template="monitoring_export", template_kwargs=data, attachments=attachments, raise_exceptions=True
+        )
 
 
 class MonitoringEmailAlerts:
@@ -337,7 +347,6 @@ class MonitoringEmailAlerts:
         if general_settings and general_settings["values"].get("system_alerts_recipients"):
             error_recipients = general_settings["values"]["system_alerts_recipients"].split(",")
 
-        from newsroom.email import send_template_email
         from newsroom.users import UsersService
         from newsroom.companies import CompanyServiceAsync
 
@@ -409,20 +418,18 @@ class MonitoringEmailAlerts:
                         if monitoring_data.format_type == "monitoring_email":
                             await send_email_alert(items, monitoring_data, users, general_settings)
                         else:
-                            kwargs: EmailKwargs = {}
                             monitoring_file = await get_monitoring_file(monitoring_data, items)
-                            attachment = base64.b64encode(monitoring_file.read())
                             formatter = get_formatter(monitoring_data.format_type)
-                            attachments_info: EmailAttachment = {
-                                "file": attachment,
-                                "file_name": formatter.format_filename(None),
-                                "content_type": "application/{}".format(formatter.FILE_EXTENSION),
-                                "file_desc": "Monitoring Report for Celery monitoring alerts for profile: {}".format(
-                                    monitoring_data.name
-                                ),
-                                "headers": {},
-                            }
-                            kwargs["attachments_info"] = [attachments_info]
+                            attachments = [
+                                EmailAttachment(
+                                    data=monitoring_file.getvalue(),
+                                    filename=formatter.format_filename(None),
+                                    content_type="application/{}".format(formatter.FILE_EXTENSION),
+                                    description="Monitoring Report for Celery monitoring alerts for profile: {}".format(
+                                        monitoring_data.name
+                                    ),
+                                )
+                            ]
                             if monitoring_data.email:
                                 to_list = [t.strip() for t in monitoring_data.email.split(",")]
                                 await send_template_email(
@@ -430,14 +437,16 @@ class MonitoringEmailAlerts:
                                     template="monitoring_email",
                                     template_kwargs=template_kwargs,
                                     cc=None,
-                                    **kwargs,
+                                    attachments=attachments,
+                                    raise_exceptions=True,
                                 )
                             for user in users:
                                 await send_user_email(
                                     user,
                                     template="monitoring_email",
                                     template_kwargs=template_kwargs,
-                                    **kwargs,
+                                    attachments=attachments,
+                                    raise_exceptions=True,
                                 )
                         await HistoryService().create_history_record(
                             items,
@@ -463,6 +472,7 @@ class MonitoringEmailAlerts:
                                 to=error_recipients,
                                 template="monitoring_error",
                                 template_kwargs=template_kwargs,
+                                raise_exceptions=True,
                             )
                 elif monitoring_data.schedule.interval != "immediate" and monitoring_data.always_send:
                     for user in users:
@@ -470,6 +480,7 @@ class MonitoringEmailAlerts:
                             user,
                             template="monitoring_email_no_updates",
                             template_kwargs=template_kwargs,
+                            raise_exceptions=True,
                         )
 
                 # for immediate schedules we set the last_run_time to the versioncreated of the last item.

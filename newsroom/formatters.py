@@ -52,11 +52,20 @@ class BaseFormatter:
 
     def format_filename(self, item: dict[str, Any] | None) -> str:
         assert self.FILE_EXTENSION
-        _id = (item.get("slugline", item["_id"]) or item["_id"]).replace(" ", "-").lower()
+        if not item:
+            raise SuperdeskApiError.badRequestError("Item is 'None'")
+
+        item_id = (item.get("slugline", item["_id"]) or item.get("_id") or "").replace(" ", "-").lower()
+        if not item_id:
+            raise SuperdeskApiError.badRequestError("Item must have a 'slugline' or '_id' field")
+
         timestamp = item.get("versioncreated", item.get("_updated", utcnow()))
+        if not timestamp:
+            raise SuperdeskApiError.badRequestError("Item must have a 'versioncreated' or '_updated' field")
+
         return "{timestamp}-{_id}.{ext}".format(
             timestamp=timestamp.strftime("%Y%m%d%H%M"),
-            _id=_id.lower(),
+            _id=item_id.lower(),
             ext=self.FILE_EXTENSION,
         )
 

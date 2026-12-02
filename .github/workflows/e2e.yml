@@ -8,7 +8,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ['ubuntu-24.04']
-        python-version: ['3.10']
+        python-version: ['3.12']
         node-version: ['22']
 
     runs-on: ${{ matrix.os }}

@@ -80,6 +80,7 @@ class CompanyExpiryAlerts:
                             user,
                             template="company_expiry_alert_user",
                             template_kwargs=template_kwargs,
+                            raise_exceptions=True,
                         )
 
             if not (general_settings.get("values") or {}).get("company_expiry_alert_recipients"):

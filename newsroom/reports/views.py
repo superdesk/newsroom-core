@@ -1,5 +1,4 @@
 from pydantic import BaseModel
-from inspect import isawaitable
 from io import StringIO
 import csv
 
@@ -37,9 +36,7 @@ async def print_reports(args: RouteArguments, params: None, request: Request):
     if not func:
         return await request.abort(400, gettext("Unknown report {}".format(report)))
 
-    data = func()
-    if isawaitable(data):
-        data = await data
+    data = await func()
     return await render_template("reports_print.html", setting_type="print_reports", data=data, report=report)
 
 
@@ -72,9 +69,7 @@ async def get_report(args: RouteArguments, params: None, request: Request) -> Re
     if not func:
         return await request.abort(400, gettext("Unknown report {}".format(report)))
 
-    results = func()
-    if isawaitable(results):
-        results = await results
+    results = await func()
     return Response(results)
 
 
@@ -92,9 +87,7 @@ async def export_reports(args: RouteArguments, params: None, request: Request):
     if not func:
         return await request.abort(400, gettext("Unknown report {}".format(report)))
 
-    rows = func()
-    if isawaitable(rows):
-        rows = await rows
+    rows = await func()
     data = StringIO()
     writer = csv.writer(data, dialect="excel")
 
