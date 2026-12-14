@@ -245,7 +245,7 @@ class SendScheduledNotificationEmails:
             )
 
         # Now clear the topic match queue
-        await self._clear_user_notification_queue(user)
+        await self._clear_user_notification_queue(user, schedule)
         logger.info(
             "%s Queue cleared and last_run_time updated user=%s reason=%s",
             self.log_msg,
@@ -280,8 +280,8 @@ class SendScheduledNotificationEmails:
 
         return False
 
-    async def _clear_user_notification_queue(self, user: UserResourceModel):
-        await NotificationQueueService().reset_queue(user.id)
+    async def _clear_user_notification_queue(self, user: UserResourceModel, schedule: NotificationQueue):
+        await NotificationQueueService().remove_processed_items(schedule)
         await UsersService().update_notification_schedule_run_time(user, utcnow())
 
     def _convert_schedule_times(self, now_local: datetime, times: list[str]) -> list[datetime]:
