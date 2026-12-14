@@ -8,12 +8,24 @@ from superdesk.core import get_config
 from newsroom.core import get_current_wsgi_app
 
 
+LEGACY_CACHE_TYPES = {
+    "null": "NullCache",
+    "simple": "SimpleCache",
+    "filesystem": "FileSystemCache",
+    "redis": "RedisCache",
+}
+
+
 class NewshubCache(Cache):
     def __init__(self, app: Quart, *args, **kwargs):
         super().__init__(app, *args, **kwargs)  # type: ignore[arg-type]
 
     def init_app(self, app: Quart, config: dict | None = None) -> None:  # type: ignore[override]
-        if app.config.get("CACHE_TYPE") == "redis":
+        cache_type = app.config.get("CACHE_TYPE")
+        if cache_type in LEGACY_CACHE_TYPES:
+            app.config["CACHE_TYPE"] = LEGACY_CACHE_TYPES[cache_type]
+
+        if app.config.get("CACHE_TYPE") == "RedisCache":
             if config is None:
                 config = {}
 

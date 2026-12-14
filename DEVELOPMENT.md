@@ -93,6 +93,12 @@ to untrusted clients. Deployments with multiple forwarding proxies must set
 Without `X-Forwarded-Proto`, the incoming request scheme is preserved; HTTPS
 `CLIENT_URL` alone does not force HTTPS links during a request.
 
+### Cache backend
+
+`CACHE_TYPE` accepts Flask-Caching backend class names. The legacy names `null`,
+`simple`, `redis`, and `filesystem` are translated to their class names;
+other values, including custom import paths, are passed through unchanged.
+
 ### Debugging scheduled notification emails
 
 The `newsroom.notifications.commands` logger records each scheduled run with a
