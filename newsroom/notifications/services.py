@@ -1,8 +1,10 @@
+from datetime import timedelta
 from typing import Any
 
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
+from superdesk.core import get_app_config
 from superdesk.utc import utcnow
 from superdesk.core.resources import AsyncResourceService
 
@@ -14,10 +16,12 @@ class NotificationsService(AsyncResourceService[Notification]):
     async def create_or_update(self, entries: list[dict[str, Any]]) -> list[str]:
         """
         Save the given notifications entries into the database. If the notification entry already
-        exists in the database then it proceed to execute an update instead
+        exists in the database then it proceed to execute an update instead.
+        Returns the IDs of the notifications that were not visible to the user before
         """
 
         now = utcnow()
+        expired = now - timedelta(days=get_app_config("NOTIFICATIONS_TTL", 1))
         ids = []
         users = await get_user_dict_async()
 
@@ -37,6 +41,9 @@ class NotificationsService(AsyncResourceService[Notification]):
                 if "data" in doc:
                     updates["data"] = doc["data"] or {}
                 await self.update(notification_id, updates)
+                # an expired notification is hidden, so updating it makes it visible again
+                if original.created is None or original.created < expired:
+                    ids.append(notification_id)
             else:
                 creation_data = {
                     "_id": notification_id,
@@ -46,8 +53,7 @@ class NotificationsService(AsyncResourceService[Notification]):
                 if not doc.get("data"):
                     doc.pop("data", None)
                 await self.create([doc])
-
-            ids.append(notification_id)
+                ids.append(notification_id)
 
         return ids
 
