@@ -6,6 +6,9 @@ from datetime import datetime, timedelta
 
 from bson import ObjectId
 from newsroom.push.tasks import notify_new_agenda_item, notify_new_wire_item
+from newsroom.push.notifications import NotificationManager
+from newsroom.topics import get_topics_with_subscribers_async
+from newsroom.utils import get_user_dict_async, get_company_dict_async
 from superdesk.utc import utcnow
 
 from newsroom.users import UsersService
@@ -423,6 +426,65 @@ async def test_pause_notifications(app, mocker):
         await notify_new_wire_item("item1")
         assert len(outbox) == 0
         push_mock.assert_not_called()
+
+
+async def test_pause_notifications_shared_topic(app):
+    user = await find_one_by_id("users", PUBLIC_USER_ID)
+    updates = {
+        "notification_schedule": dict(
+            pause_from=(datetime.now() - timedelta(days=1)).date().isoformat(),
+            pause_to=(datetime.now() + timedelta(days=1)).date().isoformat(),
+        )
+    }
+    await update_entries_for("users", user["_id"], updates, user)
+
+    topic_id = ObjectId()
+    await create_entries_for(
+        "topics",
+        [
+            {
+                "_id": topic_id,
+                "user": ObjectId(ADMIN_USER_ID),
+                "label": "Shared cheese",
+                "query": "cheese",
+                "topic_type": "wire",
+                "subscribers": [
+                    {
+                        "user_id": ObjectId(ADMIN_USER_ID),
+                        "notification_type": "real-time",
+                    },
+                    {
+                        "user_id": ObjectId(PUBLIC_USER_ID),
+                        "notification_type": "real-time",
+                    },
+                ],
+            },
+        ],
+    )
+
+    item = {
+        "_id": "shared_item",
+        "type": "text",
+        "slugline": "cheese",
+        "headline": "Demo Article",
+        "body_html": "Story that involves cheese",
+        "versioncreated": utcnow(),
+    }
+    await create_entries_for("items", [item])
+
+    users = await get_user_dict_async()
+    companies = await get_company_dict_async()
+    topics = await get_topics_with_subscribers_async("wire")
+
+    # the topic matched through the subscriber who is not paused
+    with app.mail.record_messages() as outbox:
+        realtime_users = await NotificationManager().send_topic_notification_emails(
+            item, topics, {topic_id}, users, companies
+        )
+
+    assert ObjectId(PUBLIC_USER_ID) not in realtime_users
+    assert await NotificationsService().find_one(user=ObjectId(PUBLIC_USER_ID)) is None
+    assert all(user["email"] not in message.recipients for message in outbox)
 
 
 async def test_realtime_notifications_with_an_invalid_user(app, mocker):
