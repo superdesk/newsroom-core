@@ -1,6 +1,7 @@
 from typing import Any
 
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 
 from superdesk.utc import utcnow
 from superdesk.core.resources import AsyncResourceService
@@ -98,8 +99,12 @@ class NotificationQueueService(AsyncResourceService[NotificationQueue]):
 
             if not await self.find_one(user=user_id):
                 # Create a new schedule
-                await self.create([{"user": user_id, "topics": [new_topic]}])
-                return
+                try:
+                    await self.create([{"user": user_id, "topics": [new_topic]}])
+                    return
+                except DuplicateKeyError:
+                    # Another worker created the queue first, add the item to that one
+                    continue
 
     async def reset_queue(self, user_id: ObjectId):
         """Delete all notification queue entries for a user.
