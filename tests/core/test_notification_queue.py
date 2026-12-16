@@ -54,3 +54,35 @@ async def test_adding_and_clearing_notification_queue():
 
     await service.reset_queue(PUBLIC_USER_ID)
     assert await service.find_one(user=PUBLIC_USER_ID) is None
+
+
+async def test_concurrent_queue_creation_keeps_single_queue(mocker):
+    service = NotificationQueueService()
+    now = utcnow()
+    topic_id = ObjectId()
+    item1_id = ObjectId()
+    item2_id = ObjectId()
+    find_one = NotificationQueueService.find_one
+    calls = []
+
+    async def find_one_with_concurrent_create(*args, **kwargs):
+        result = await find_one(service, *args, **kwargs)
+        if not calls:
+            # Another worker creates the queue after this one found none
+            calls.append(True)
+            await service.mongo_async.insert_one(
+                {
+                    "user": PUBLIC_USER_ID,
+                    "topics": [
+                        {"items": [item1_id], "topic_id": topic_id, "section": "wire", "last_item_arrived": now}
+                    ],
+                }
+            )
+        return result
+
+    mocker.patch.object(NotificationQueueService, "find_one", side_effect=find_one_with_concurrent_create)
+    await service.add_item_to_queue(PUBLIC_USER_ID, "wire", topic_id, {"_id": item2_id, "versioncreated": now})
+
+    queues = await (await service.search({"user": PUBLIC_USER_ID})).to_list()
+    assert len(queues) == 1
+    assert queues[0].topics[0].items == [item1_id, item2_id]

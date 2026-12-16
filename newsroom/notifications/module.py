@@ -48,7 +48,7 @@ notification_queue_resource_config = ResourceConfig(
     service=NotificationQueueService,
     mongo=MongoResourceConfig(
         prefix=MONGO_PREFIX,
-        indexes=[MongoIndexOptions(name="user_id", keys=[("user", 1)])],
+        indexes=[MongoIndexOptions(name="user_id", keys=[("user", 1)], unique=True)],
     ),
 )
 

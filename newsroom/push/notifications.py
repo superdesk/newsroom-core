@@ -118,7 +118,7 @@ class NotificationManager:
                 try:
                     user = users.get(subscriber.user_id)
 
-                    if not user:
+                    if not user or user.has_paused_notifications():
                         continue
 
                     company = companies.get(user.company) if user.company else None

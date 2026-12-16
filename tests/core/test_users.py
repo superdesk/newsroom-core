@@ -12,7 +12,7 @@ from datetime import timedelta, datetime
 from superdesk import get_resource_service
 from superdesk.utc import utcnow
 
-from newsroom.types import User, UserResourceModel, CompanyResource, UserRole
+from newsroom.types import User, UserResourceModel, CompanyResource, UserRole, NotificationScheduleModel
 from newsroom.users import UsersService, UsersAuthService
 from newsroom.auth.utils import get_token_data, is_valid_user
 from newsroom.utils import get_user_dict, get_company_dict
@@ -605,6 +605,56 @@ async def test_user_can_update_notification_schedule(app, client):
     # Make sure all attributes were retained, specifically the ``last_run_time``
     assert user["notification_schedule"]["timezone"] == "Europe/Prague"
     assert user["notification_schedule"]["times"] == ["09:00", "17:00", "21:00"]
+    assert str_to_date(user["notification_schedule"]["last_run_time"]).replace(tzinfo=pytz.utc) == now
+
+
+async def test_notification_run_time_keeps_schedule_saved_during_run(app, client):
+    response = await client.post(
+        f"/users/{ADMIN_USER_ID}/notification_schedules",
+        json={"timezone": "Australia/Sydney", "times": ["08:00"]},
+    )
+    assert response.status_code == 200
+
+    # User as loaded at the start of a digest run
+    stale_user = await UsersService().find_by_id(ADMIN_USER_ID)
+
+    # User saves a new schedule while the run is in progress
+    response = await client.post(
+        f"/users/{ADMIN_USER_ID}/notification_schedules",
+        json={"timezone": "Europe/Prague", "times": ["09:00"], "pause_from": "2024-01-01", "pause_to": "2050-01-01"},
+    )
+    assert response.status_code == 200
+
+    now = utcnow()
+    await UsersService().update_notification_schedule_run_time(stale_user, now)
+
+    user = await (await client.get(f"/users/{ADMIN_USER_ID}")).get_json()
+    assert user["notification_schedule"]["timezone"] == "Europe/Prague"
+    assert user["notification_schedule"]["times"] == ["09:00"]
+    assert user["notification_schedule"]["pause_from"] == "2024-01-01"
+    assert user["notification_schedule"]["pause_to"] == "2050-01-01"
+    assert str_to_date(user["notification_schedule"]["last_run_time"]).replace(tzinfo=pytz.utc) == now
+
+
+async def test_save_notification_schedule_keeps_run_time_set_during_save(app, client):
+    # User as loaded by a digest run, with the default schedule filled in
+    run_user = await UsersService().find_by_id(ADMIN_USER_ID)
+    assert run_user.notification_schedule is None
+    run_user.notification_schedule = NotificationScheduleModel(timezone="UTC", times=["08:00"])
+    now = utcnow()
+
+    async def get_json_during_run(request):
+        # The digest run records its run time after the save endpoint has read the user
+        await UsersService().update_notification_schedule_run_time(run_user, now)
+        return {"timezone": "Europe/Prague", "times": ["09:00"]}
+
+    with mock.patch("newsroom.users.views.get_json_or_400_async", side_effect=get_json_during_run):
+        response = await client.post(f"/users/{ADMIN_USER_ID}/notification_schedules", json={})
+        assert response.status_code == 200
+
+    user = await (await client.get(f"/users/{ADMIN_USER_ID}")).get_json()
+    assert user["notification_schedule"]["timezone"] == "Europe/Prague"
+    assert user["notification_schedule"]["times"] == ["09:00"]
     assert str_to_date(user["notification_schedule"]["last_run_time"]).replace(tzinfo=pytz.utc) == now
 
 
