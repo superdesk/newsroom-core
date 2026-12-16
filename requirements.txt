@@ -7,7 +7,7 @@ xhtml2pdf>=0.2.28,<0.3
 python3-saml>=1.15,<1.17
 
 quart-wtforms>=1.0.3,<1.1
-quart-rate-limiter>=0.10.0,<0.14
+quart-rate-limiter>=0.13.0,<0.14
 
 superdesk-core @ git+https://github.com/superdesk/superdesk-core.git@develop
 superdesk-planning @ git+https://github.com/superdesk/superdesk-planning.git@develop
