@@ -25,6 +25,7 @@ from .types import (
     NewshubSearchRequest,
     ElasticDefaultOperator,
     ElasticQueryStringType,
+    CompanyProductsCache,
     SearchArgsType,
     SearchFilterFunction,
 )
@@ -69,7 +70,9 @@ async def prefill_company(request: NewshubSearchRequest) -> None:
         raise BadParameterValueError(gettext("Invalid search request, company not found"))
 
 
-async def prefill_products(request: NewshubSearchRequest) -> None:
+async def prefill_products(
+    request: NewshubSearchRequest, company_products_cache: CompanyProductsCache | None = None
+) -> None:
     """Prefill the available products based on the current user, company and section"""
 
     if request.section is None:
@@ -106,12 +109,17 @@ async def prefill_products(request: NewshubSearchRequest) -> None:
                 )
 
             # add unlimited (seats=0) company products
-            company_products = await get_products_by_company_async(
-                request.company,
-                request.args.navigation_ids,
-                product_type=request.section,
-                unlimited_only=True,
-            )
+            cache_key = (request.company.id, request.section, tuple(request.args.navigation_ids))
+            company_products = company_products_cache.get(cache_key) if company_products_cache is not None else None
+            if company_products is None:
+                company_products = await get_products_by_company_async(
+                    request.company,
+                    request.args.navigation_ids,
+                    product_type=request.section,
+                    unlimited_only=True,
+                )
+                if company_products_cache is not None:
+                    company_products_cache[cache_key] = company_products
             if company_products:
                 request.products.extend([product for product in company_products if product not in request.products])
 

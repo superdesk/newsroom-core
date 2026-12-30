@@ -1,6 +1,7 @@
 from typing import Generic, Any
 import logging
 from copy import deepcopy
+from functools import partial
 
 from bson import ObjectId
 
@@ -14,7 +15,7 @@ from newsroom.products import get_products_by_navigation_async
 
 from .base_service import BaseNewshubSearchService, SearchArgsType, SearchItemType
 from .filters import prefill_products, validate_request, prefill_args_from_topic
-from .types import SearchFilterFunction, NewshubSearchRequest
+from .types import CompanyProductsCache, SearchFilterFunction, NewshubSearchRequest
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,7 @@ class BaseWebSearchService(
         query: ESQuery | None = None,
         args: SearchArgsType | None = None,
         include_updated: bool = False,
+        company_products_cache: CompanyProductsCache | None = None,
     ) -> ESQuery | None:
         """Generate an elasticsearch query, based on topic, user and company
 
@@ -77,6 +79,7 @@ class BaseWebSearchService(
         :param company: An optional Company to be added to the request args
         :param query: An optional Elasticsearch query to start with
         :param args: An optional request args to start with
+        :param company_products_cache: An optional cache of unlimited company products for this operation
         :returns: The generated Elasticsearch query, or None if the supplied User does not have permission
         """
 
@@ -112,7 +115,12 @@ class BaseWebSearchService(
         if user is not None:
             # If this query is from a User's perspective, then add
             # validation and section/company filters
-            prefill_filter_params.extend([prefill_products, validate_request])
+            products_filter = (
+                partial(prefill_products, company_products_cache=company_products_cache)
+                if company_products_cache is not None
+                else prefill_products
+            )
+            prefill_filter_params.extend([products_filter, validate_request])
             execute_filters.extend(self.get_topic_items_query_user_filters)
 
         try:
@@ -163,10 +171,26 @@ class BaseWebSearchService(
         :returns: A set of Topic IDs that the wire item matches
         """
 
+        if not topics or not users:
+            return set()
+
         topic_matches: set[ObjectId] = set()
         topics_checked: set[ObjectId] = set()
+        company_products_cache: CompanyProductsCache = {}
+
+        topics_by_user: dict[ObjectId, list[TopicResourceModel]] = {}
+        for topic in topics:
+            topic_users = {subscriber.user_id for subscriber in topic.subscribers or []}
+            if topic.user is not None:
+                topic_users.add(topic.user)
+            for user_id in topic_users:
+                topics_by_user.setdefault(user_id, []).append(topic)
 
         for user in users:
+            user_topics = topics_by_user.get(user.id, [])
+            if not any(topic.id not in topics_checked for topic in user_topics):
+                continue
+
             company = companies.get(user.company) if user.company else None
             user_sections = get_user_sections(user, company)
             if not user_sections.get(self.section):
@@ -178,16 +202,15 @@ class BaseWebSearchService(
             aggs: dict[str, Any] = {"topics": {"filters": {"filters": {}}}}
 
             # There will be one base search for a user with aggs for user topics
-            search = await self.get_topic_items_query(None, user, company, query=query, include_updated=True)
+            search = await self.get_topic_items_query(
+                None, user, company, query=query, include_updated=True, company_products_cache=company_products_cache
+            )
             if not search:
                 continue
 
             queried_topics: list[TopicResourceModel] = []
-            for topic in topics:
-                topic_subscribers = {subscriber.user_id for subscriber in topic.subscribers or []}
-                if user.id not in topic_subscribers and topic.user != user.id:
-                    continue
-                elif topic.id in topics_checked:
+            for topic in user_topics:
+                if topic.id in topics_checked:
                     continue
                 topics_checked.add(topic.id)
 

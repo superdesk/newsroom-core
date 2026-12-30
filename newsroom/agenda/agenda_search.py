@@ -12,7 +12,7 @@ from newsroom.types import (
     CompanyResource,
 )
 from newsroom.auth.utils import get_company_from_request, get_user_from_request
-from newsroom.search.types import NewshubSearchRequest
+from newsroom.search.types import NewshubSearchRequest, SearchFilterFunction
 from newsroom.search.base_web_service import BaseWebSearchService
 from newsroom.search.filters import (
     prefill_products,
@@ -150,15 +150,13 @@ class AgendaSearchServiceAsync(BaseWebSearchService[AgendaSearchRequestArgs, Age
             request.company = company
             request.is_admin = user.is_admin()
 
-        cursor = await self.search(
-            AgendaSearchRequestArgs(bookmarks=[user.id], page_size=0),
-            filters=[
-                set_user_and_company,
-                prefill_products,
-                prefill_item_type_arg,
-            ]
-            + filters_without_dates,
-        )
+        filters: list[SearchFilterFunction] = [
+            set_user_and_company,
+            prefill_products,
+            prefill_item_type_arg,
+            *filters_without_dates,
+        ]
+        cursor = await self.search(AgendaSearchRequestArgs(bookmarks=[user.id], page_size=0), filters=filters)
         return await cursor.count()
 
     async def get_items_for_action(self, item_ids: list[str]) -> list[dict[str, Any]]:
