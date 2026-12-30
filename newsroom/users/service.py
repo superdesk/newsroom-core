@@ -1,15 +1,18 @@
 import pytz
-from copy import deepcopy
+import asyncio
 from datetime import datetime, date
 from typing import Any, Dict
 
 import re
+from bson import ObjectId
 from quart_babel import gettext
 from werkzeug.exceptions import BadRequest
 
 from superdesk.core import get_app_config
 from superdesk.core.types import HTTP_METHOD, Request
+from superdesk.errors import SuperdeskApiError
 from superdesk.flask import abort
+from superdesk.lock import lock, unlock
 from superdesk.utils import is_hashed, get_hash
 
 from newsroom.types import User, UserResourceModel, UserAuthResourceModel
@@ -31,6 +34,8 @@ from newsroom.companies import CompanyServiceAsync
 from newsroom.companies.utils import get_updated_products, get_updated_sections
 
 from .users import COMPANY_ADMIN_ALLOWED_PRODUCT_UPDATES, COMPANY_ADMIN_ALLOWED_UPDATES, USER_PROFILE_UPDATES
+
+NOTIFICATION_SCHEDULE_LOCK_ATTEMPTS = 50
 
 
 class UsersService(NewshubAsyncResourceService[UserResourceModel]):
@@ -170,10 +175,42 @@ class UsersService(NewshubAsyncResourceService[UserResourceModel]):
             # A default is populated in the ``SendScheduledNotificationEmails`` class anyway
             return
 
-        notification_schedule = deepcopy(user.notification_schedule)
-        notification_schedule.last_run_time = run_time
-        await self.update(user.id, {"notification_schedule": notification_schedule})
-        self.delete_item_from_cache(user)
+        await self.update_notification_schedule(
+            user.id, {"last_run_time": run_time}, default_schedule=user.to_dict().get("notification_schedule")
+        )
+
+    async def update_notification_schedule(
+        self, user_id: ObjectId, schedule_updates: dict[str, Any], default_schedule: dict[str, Any] | None = None
+    ):
+        """
+        Merges ``schedule_updates`` into the user's stored notification schedule.
+
+        Args:
+            user_id: The ID of the user to update.
+            schedule_updates: The notification schedule fields to set.
+            default_schedule: The schedule to merge into if the user does not have one stored.
+        """
+
+        # Hold a per-user lock across the read and the write, so a digest run and a schedule save
+        # cannot write back a stale copy of each other's fields
+        lock_name = f"user-notification-schedule-{user_id}"
+        for _ in range(NOTIFICATION_SCHEDULE_LOCK_ATTEMPTS):
+            if lock(lock_name, expire=30):
+                break
+            await asyncio.sleep(0.1)
+        else:
+            raise SuperdeskApiError.internalError(gettext("Unable to update the notification schedule"))
+
+        try:
+            user = await self.find_by_id(user_id)
+            if not user:
+                raise SuperdeskApiError.notFoundError(gettext("User not found"))
+
+            schedule = user.to_dict().get("notification_schedule") or dict(default_schedule or {})
+            schedule.update(schedule_updates)
+            await self.update(user_id, {"notification_schedule": schedule})
+        finally:
+            unlock(lock_name)
 
     @staticmethod
     def user_has_paused_notifications(user: User) -> bool:

@@ -5,7 +5,7 @@ from pytest import fixture
 
 from superdesk.utc import utcnow
 
-from newsroom.notifications import get_user_notifications, NotificationsService
+from newsroom.notifications import get_user_notifications, NotificationsService, save_user_notifications
 from ..fixtures import PUBLIC_USER_ID, TEST_USER_ID
 from tests.core.utils import create_entries_for
 from tests.utils import login_public
@@ -74,6 +74,34 @@ async def test_notification_updates_with_unique_id(app, service):
     # should still be only 1 notification but created should have been updated
     assert len(notifications) == 1
     assert old_created != new_created
+
+
+async def test_updated_notification_is_not_counted_as_new(app, mocker):
+    push_mock = mocker.patch("newsroom.notifications.utils.push_notification")
+
+    await save_user_notifications([dict(TEST_NOTIFICATION)])
+    assert push_mock.call_args[0][0] == "new_notifications"
+    assert push_mock.call_args[1]["counts"] == {TEST_USER: 1}
+
+    # same user and item again, the existing notification is only updated
+    await save_user_notifications([dict(TEST_NOTIFICATION)])
+    assert push_mock.call_args[0][0] == "new_notifications"
+    assert TEST_USER not in push_mock.call_args[1]["counts"]
+
+    assert len(await get_user_notifications(PUBLIC_USER_ID)) == 1
+
+    # once expired the notification is hidden, so updating it counts as new again
+    app.config["NOTIFICATIONS_TTL"] = 1
+    await NotificationsService().update(
+        f"{TEST_USER}_{WIRE_ITEM_ID}", dict(_created=utcnow() - datetime.timedelta(days=2))
+    )
+    assert len(await get_user_notifications(PUBLIC_USER_ID)) == 0
+
+    await save_user_notifications([dict(TEST_NOTIFICATION)])
+    assert push_mock.call_args[0][0] == "new_notifications"
+    assert push_mock.call_args[1]["counts"] == {TEST_USER: 1}
+
+    assert len(await get_user_notifications(PUBLIC_USER_ID)) == 1
 
 
 async def test_delete_notification_fails_for_different_user(client, service):

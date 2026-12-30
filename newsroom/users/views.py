@@ -2,7 +2,6 @@ import re
 import json
 import logging
 
-from copy import deepcopy
 from typing import Any, Dict, Optional, Annotated
 from pydantic import BaseModel, field_validator, AliasChoices, Field
 
@@ -355,14 +354,9 @@ async def edit_user_notification_schedules(args: RouteArguments, params: None, r
 
     data = await get_json_or_400_async(request)
 
-    updates: Dict[str, Any] = {"notification_schedule": {}}
-    if user.notification_schedule:
-        user_dict = user.to_dict()
-        updates["notification_schedule"] = deepcopy(user_dict.get("notification_schedule") or {})
-
-    updates["notification_schedule"].update(data)
-
-    await UsersService().update(args.user_id, updates)
+    # ``last_run_time`` is only set by the digest run
+    data.pop("last_run_time", None)
+    await UsersService().update_notification_schedule(user.id, data)
     return Response({"success": True})
 
 

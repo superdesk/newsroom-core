@@ -341,6 +341,145 @@ async def test_scheduled_notification_run_logging(app, mocker, caplog):
     assert all(user.email not in "\n".join(messages) for user in users)
 
 
+async def test_scheduled_notification_keeps_items_queued_during_run(app, mocker):
+    now = datetime(2026, 11, 17, 15, tzinfo=timezone.utc)
+    user = (
+        await UsersService().create(
+            [
+                {
+                    "first_name": "Scheduled",
+                    "last_name": "User",
+                    "email": "scheduled-during-run@example.com",
+                    "user_type": "administrator",
+                    "notification_schedule": {"timezone": "UTC", "times": ["15:00"]},
+                }
+            ]
+        )
+    )[0]
+    topic = (
+        await TopicService().create(
+            [
+                {
+                    "label": "Cheesy Stuff",
+                    "query": "cheese",
+                    "topic_type": "wire",
+                    "subscribers": [{"user_id": user.id, "notification_type": "scheduled"}],
+                }
+            ]
+        )
+    )[0]
+    item = {
+        "_id": "scheduled-cheese-item",
+        "type": "text",
+        "headline": "Demo cheese article",
+        "body_html": "<p>A story about cheese.</p>",
+        "versioncreated": now,
+    }
+    new_item = {
+        "_id": "scheduled-cheese-item-2",
+        "type": "text",
+        "headline": "Another cheese article",
+        "body_html": "<p>Another story about cheese.</p>",
+        "versioncreated": now,
+    }
+    await create_entries_for("items", [item, new_item])
+    service = NotificationQueueService()
+    await service.add_item_to_queue(user.id, "wire", topic.id, item)
+
+    mocker.patch("newsroom.notifications.commands.utcnow", return_value=now)
+    send = app.mail.send
+
+    async def send_with_new_item(message: EmailRequest, raise_exceptions: bool = False):
+        # A new item is pushed while the digest for this user is being sent
+        await service.add_item_to_queue(user.id, "wire", topic.id, new_item)
+        return await send(message, raise_exceptions)
+
+    mocker.patch.object(app.mail, "send", side_effect=send_with_new_item)
+    with app.mail.record_messages() as outbox:
+        await SendScheduledNotificationEmails().run()
+
+    assert len(outbox) == 1
+    assert "Another cheese article" not in outbox[0].body
+    queue = await service.find_one(user=user.id)
+    assert queue is not None
+    assert queue.topics[0].items == [new_item["_id"]]
+
+
+async def test_scheduled_notification_keeps_item_added_while_queue_is_cleared(app, mocker):
+    now = datetime(2026, 11, 17, 15, tzinfo=timezone.utc)
+    user = (
+        await UsersService().create(
+            [
+                {
+                    "first_name": "Scheduled",
+                    "last_name": "User",
+                    "email": "scheduled-during-clear@example.com",
+                    "user_type": "administrator",
+                    "notification_schedule": {"timezone": "UTC", "times": ["15:00"]},
+                }
+            ]
+        )
+    )[0]
+    topic = (
+        await TopicService().create(
+            [
+                {
+                    "label": "Cheesy Stuff",
+                    "query": "cheese",
+                    "topic_type": "wire",
+                    "subscribers": [{"user_id": user.id, "notification_type": "scheduled"}],
+                }
+            ]
+        )
+    )[0]
+    item = {
+        "_id": "scheduled-cheese-item",
+        "type": "text",
+        "headline": "Demo cheese article",
+        "body_html": "<p>A story about cheese.</p>",
+        "versioncreated": now,
+    }
+    new_item = {
+        "_id": "scheduled-cheese-item-2",
+        "type": "text",
+        "headline": "Another cheese article",
+        "body_html": "<p>Another story about cheese.</p>",
+        "versioncreated": now,
+    }
+    await create_entries_for("items", [item, new_item])
+    service = NotificationQueueService()
+    await service.add_item_to_queue(user.id, "wire", topic.id, item)
+
+    find_one = NotificationQueueService.find_one
+    remove_processed_items = NotificationQueueService.remove_processed_items
+    pending = []
+
+    async def find_one_then_remove(*args, **kwargs):
+        result = await find_one(service, *args, **kwargs)
+        if pending:
+            await remove_processed_items(service, pending.pop())
+        return result
+
+    async def remove_with_concurrent_add(queue):
+        # A new item is pushed: any read it does happens before the queue is cleared, its write after
+        pending.append(queue)
+        await service.add_item_to_queue(user.id, "wire", topic.id, new_item)
+        if pending:
+            await remove_processed_items(service, pending.pop())
+
+    mocker.patch("newsroom.notifications.commands.utcnow", return_value=now)
+    mocker.patch.object(NotificationQueueService, "find_one", side_effect=find_one_then_remove)
+    mocker.patch.object(NotificationQueueService, "remove_processed_items", side_effect=remove_with_concurrent_add)
+    with app.mail.record_messages() as outbox:
+        await SendScheduledNotificationEmails().run()
+
+    assert len(outbox) == 1
+    assert "Another cheese article" not in outbox[0].body
+    queue = await service.find_one(user=user.id)
+    assert queue is not None
+    assert queue.topics[0].items == [new_item["_id"]]
+
+
 async def test_scheduled_notification_data_failure_logging(mocker, caplog):
     mocker.patch.object(NotificationQueueService, "search", side_effect=RuntimeError("data unavailable"))
 
