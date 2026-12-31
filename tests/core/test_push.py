@@ -8,8 +8,16 @@ from datetime import datetime, timedelta
 from bson import ObjectId
 from quart import json
 from quart.datastructures import FileStorage
+from superdesk.core.types import ESBoolQuery, ESQuery
 
-from newsroom.types import UserResourceModel, CompanyResource, UserRole, TopicResourceModel, SectionEnum
+from newsroom.types import (
+    UserResourceModel,
+    CompanyResource,
+    UserRole,
+    TopicResourceModel,
+    SectionEnum,
+    ProductResourceModel,
+)
 from newsroom.utils import get_company_dict_async, get_user_dict_async
 from newsroom.wire import WireSearchServiceAsync
 from newsroom.notifications import NotificationsService
@@ -808,6 +816,74 @@ async def test_matching_topics(client, app):
     ]
     matching = await WireSearchServiceAsync().get_matching_topics_for_item(item["guid"], topics, users, companies)
     assert {topic_ids["created_from_future"], topic_ids["query"]} == matching
+
+
+async def test_matching_topics_skips_users_without_unchecked_topics(app, mocker):
+    user_ids = [ObjectId() for _ in range(4)]
+    users = [
+        UserResourceModel(id=user_id, email=f"user{index}@example.com", first_name="Test", last_name="User")
+        for index, user_id in enumerate(user_ids)
+    ]
+    topic = TopicResourceModel.from_dict(
+        {
+            "_id": ObjectId(),
+            "label": "Shared",
+            "user": user_ids[0],
+            "topic_type": SectionEnum.WIRE,
+            "subscribers": [{"user_id": user_id} for user_id in user_ids[:3]],
+        }
+    )
+    service = WireSearchServiceAsync()
+    mocker.patch("newsroom.search.base_web_service.get_user_sections", return_value={"wire": True})
+
+    async def get_query(topic, user, company, **kwargs):
+        if user and user.id == user_ids[0]:
+            return None
+        return ESQuery(query=ESBoolQuery(must=[{"match_all": {}}]))
+
+    query_mock = mocker.patch.object(service, "get_topic_items_query", side_effect=get_query)
+    find_mock = mocker.patch.object(
+        service.service,
+        "find",
+        return_value=mock.Mock(hits={"aggregations": {"topics": {"buckets": {str(topic.id): {"doc_count": 1}}}}}),
+    )
+
+    assert await service.get_matching_topics_for_query([topic], users, {}) == {topic.id}
+    assert [call.args[1].id for call in query_mock.call_args_list if call.args[1]] == user_ids[:2]
+    assert [call.args[0] for call in query_mock.call_args_list if call.args[0]] == [topic]
+    find_mock.assert_awaited_once()
+
+
+async def test_matching_topics_reuses_company_products_per_run(app, mocker):
+    company = CompanyResource(id=ObjectId(), name="Company", sections={"wire": True})
+    users = [
+        UserResourceModel(
+            id=ObjectId(), email=f"user{i}@example.com", first_name="Test", last_name="User", company=company.id
+        )
+        for i in range(2)
+    ]
+    topics = [
+        TopicResourceModel.from_dict(
+            {"_id": ObjectId(), "label": "Topic", "user": user.id, "topic_type": SectionEnum.WIRE, "query": "Foo"}
+        )
+        for user in users
+    ]
+    product = ProductResourceModel(id=ObjectId(), name="Company product", sd_product_id="company")
+    company_lookup = mocker.patch("newsroom.search.filters.get_products_by_company_async", return_value=[product])
+    service = WireSearchServiceAsync()
+    mocker.patch.object(
+        service.service,
+        "find",
+        return_value=mock.Mock(
+            hits={"aggregations": {"topics": {"buckets": {str(topic.id): {"doc_count": 1} for topic in topics}}}}
+        ),
+    )
+
+    for expected_lookups in (1, 2):
+        assert await service.get_matching_topics_for_query(topics, users, {company.id: company}) == {
+            topic.id for topic in topics
+        }
+        assert company_lookup.await_count == expected_lookups
 
 
 async def test_matching_topics_for_public_user(client, app):

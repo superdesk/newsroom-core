@@ -338,6 +338,8 @@ class BaseSearchRequestArgs(BaseModel):
 
 SearchArgsType = TypeVar("SearchArgsType", bound=BaseSearchRequestArgs)
 
+CompanyProductsCache = dict[tuple[ObjectId, SectionEnum, tuple[ObjectId, ...]], list[ProductResourceModel]]
+
 
 @dataclass
 class NewshubSearchRequest(Generic[SearchArgsType]):
