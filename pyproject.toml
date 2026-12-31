@@ -1,3 +1,87 @@
+[build-system]
+requires = ["setuptools>=68.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Newsroom-Core"
+version = "3.3.0-dev.0"
+description = "Newsroom Core library"
+authors = [{name = "Sourcefabric"}]
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = [
+    "WTForms[email]>=3.3.2,<3.4",
+    "flask-webpack>=0.1.0,<0.2",
+    "Flask-Caching>=2.5.1,<2.6",
+    "honcho>=2.0.0,<2.1",
+    "PyRTF3>=0.47.5",
+    "xhtml2pdf>=0.2.29,<0.3",
+    "python3-saml>=1.16.0,<1.17",
+    "quart-wtforms>=1.0.3,<1.1",
+    "quart-rate-limiter>=0.13.0,<0.14",
+    "superdesk-core @ git+https://github.com/superdesk/superdesk-core.git@develop",
+    "superdesk-planning @ git+https://github.com/superdesk/superdesk-planning.git@develop",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+]
+
+[project.optional-dependencies]
+firebase = [
+    "google-auth>=2.6,<2.60",
+    "firebase-admin>=7.1,<8",
+]
+
+[project.urls]
+Homepage = "https://github.com/superdesk/newsroom-core"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["newsroom", "newsroom.*", "tests", "tests.*"]
+
+[tool.mypy]
+python_version = "3.12"
+allow_untyped_globals = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+exclude = "(env|e2e|node_modules|scripts|docker|dist|assets|docs)"
+
+[[tool.mypy.overrides]]
+module = ["newsroom.core"]
+allow_untyped_globals = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--tb=short"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "module"
+asyncio_default_test_loop_scope = "module"
+
 [tool.black]
 line-length = 120
 target-version = ['py312']
+
+[tool.babel.extract_messages]
+input_dirs = ["newsroom", "assets"]
+output_file = "messages.pot"
+mapping_file = "mapping.cfg"
+keywords = ["_", "lazy_gettext", "ngettext"]
+
+[tool.babel.init_catalog]
+input_file = "messages.pot"
+output_dir = "newsroom/translations"
+
+[tool.babel.update_catalog]
+output_dir = "newsroom/translations"
+
+[tool.babel.compile_catalog]
+directory = "newsroom/translations"
+use_fuzzy = true

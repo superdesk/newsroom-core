@@ -11,7 +11,6 @@ cd ~/newsroom-core
 
 python3 -m venv env
 source env/bin/activate
-pip install --upgrade pip wheel setuptools
 pip install -e .
 cd e2e/server
 honcho start -p 5050

@@ -83,14 +83,14 @@ npm run test start
 ### Extract messages
 
 ```
-$ python setup.py extract_messages
+$ pybabel extract
 ```
 
 Will create `messages.pot` file in root folder. You can use it to update
 strings on transifex or init a new language:
 
 ```
-$ python setup.py init_catalog -l <locale>
+$ pybabel init -l <locale>
 ```
 
 ### Translate
@@ -105,7 +105,7 @@ in locale dir: `newsroom/translations/<locale>/LC_MESSAGES/messages.po`.
 Then run compile to generate mo files for server messages:
 
 ```
-$ python setup.py compile_catalog -l <locale>
+$ pybabel compile
 ```
 
 When compiled you can add locale to `settings.LANGUAGES` to enable it.
