@@ -1,4 +1,4 @@
-FROM ubuntu:20.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive 
 
@@ -21,20 +21,16 @@ ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv "$VIRTUAL_ENV"
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# update venv
-RUN python3 -m pip install -U pip wheel setuptools
-
-# install server
-WORKDIR /opt/newsroom/
-COPY requirements.txt .
-RUN python3 -m pip install -Ur requirements.txt
-
 ENV PYTHONUNBUFFERED=1
 ENV C_FORCE_ROOT=False
 ENV CELERYBEAT_SCHEDULE_FILENAME=/tmp/celerybeatschedule.db
 ENV TZ=Europe/London
 
-COPY . .
+# install server
+WORKDIR /opt/newsroom/
+COPY pyproject.toml ./
+COPY . ./
+RUN python3 -m pip install -Ue .
 
 # fix line endings when running docker on windows
 RUN dos2unix scripts/start.sh

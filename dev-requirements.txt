@@ -1,4 +1,4 @@
--r requirements.txt
+-e .
 -r mypy-requirements.txt
 
 google-auth==2.56.3

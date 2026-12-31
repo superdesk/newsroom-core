@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive 
 
@@ -22,16 +22,13 @@ ENV PYTHONUNBUFFERED=1
 ENV C_FORCE_ROOT=False
 ENV TZ=Europe/Prague
 
-# update venv
-RUN python3 -m pip install -U pip wheel setuptools
-
-# install requirements
-WORKDIR /opt/newsroom/
-COPY requirements.txt setup.py /opt/newsroom/
-RUN python3 -m pip install -Ue .
-
 # copy app
-COPY . .
+WORKDIR /opt/newsroom/
+COPY pyproject.toml ./
+COPY . ./
+
+# install package
+RUN python3 -m pip install -Ue .
 
 # setup entrypoint
 WORKDIR /opt/newsroom/e2e/server/
