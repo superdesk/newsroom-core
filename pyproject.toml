@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0.0"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,6 +10,7 @@ authors = [{name = "Sourcefabric"}]
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
+    "Babel>=2.19.0",
     "WTForms[email]>=3.3.2,<3.4",
     "flask-webpack>=0.1.0,<0.2",
     "Flask-Caching>=2.5.1,<2.6",
